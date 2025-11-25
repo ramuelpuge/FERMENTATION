@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fermentation Tracker</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #e8d3ff;
+        margin: 0;
+        padding: 20px;
+    }
+    .container {
+        max-width: 600px;
+        background: white;
+        margin: auto;
+        padding: 20px;
+        border-radius: 15px;
+        box-shadow: 0 0 10px #c8a2ff;
+    }
+    h1 {
+        text-align: center;
+        color: #8b4cd8;
+    }
+    input, button {
+        width: 100%;
+        padding: 10px;
+        margin: 5px 0 10px;
+        border-radius: 8px;
+        border: 1px solid #9b72e2;
+    }
+    button {
+        background: #9b72e2;
+        color: white;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    button:hover {
+        background: #7d55d4;
+    }
+    .status-box {
+        background: #f6edff;
+        padding: 15px;
+        border-radius: 10px;
+        border-left: 5px solid #9d6cf0;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🧪 Fermentation Tracker</h1>
+
+    <label>Batch Name</label>
+    <input id="batchName" value="Untitled Batch">
+
+    <label>Temperature (°C)</label>
+    <input id="tempInput" type="number">
+
+    <label>pH Level</label>
+    <input id="phInput" type="number" step="0.01">
+
+    <button onclick="addReading()">➕ Add Reading</button>
+    <button onclick="showStatus()">📈 Show Status</button>
+
+    <h3>Status:</h3>
+    <div class="status-box" id="statusBox">
+        Waiting for first reading...
+    </div>
+</div>
+
+<script>
+let readings = [];
+let initial_ph = 6.2;
+let target_ph = 4.5;
+let halfway_ph = initial_ph - (initial_ph - target_ph) / 2;
+let halfway_time = null;
+
+function calculateProgress(ph) {
+    if (ph <= target_ph) return 100;
+    if (ph >= initial_ph) return 0;
+    return ((initial_ph - ph) / (initial_ph - target_ph)) * 100;
+}
+
+function predictOutcomeDate() {
+    if (readings.length === 0 || !halfway_time) return "N/A";
+
+    let start = new Date(readings[0].time);
+    let duration = halfway_time - start;
+    let predicted = new Date(start.getTime() + duration * 2);
+
+    return predicted.toLocaleString();
+}
+
+function oneMonthAfter(dateStr) {
+    if (dateStr.includes("N/A")) return "N/A";
+    let d = new Date(dateStr);
+    d.setDate(d.getDate() + 30);
+    return d.toLocaleString();
+}
+
+function addReading() {
+    let batchName = document.getElementById("batchName").value.trim();
+    let temp = parseFloat(document.getElementById("tempInput").value);
+    let ph = parseFloat(document.getElementById("phInput").value);
+
+    if (!batchName) {
+        alert("Please enter batch name");
+        return;
+    }
+    if (isNaN(temp) || isNaN(ph)) {
+        alert("Enter valid numbers");
+        return;
+    }
+
+    let time = new Date();
+    readings.push({time: time.toISOString(), temp, ph});
+
+    if (!halfway_time && ph <= halfway_ph) {
+        halfway_time = new Date();
+        alert("Halfway pH reached — prediction active.");
+    }
+
+    let progress = calculateProgress(ph);
+
+    updateStatus(time, temp, ph, progress);
+
+    document.getElementById("tempInput").value = "";
+    document.getElementById("phInput").value = "";
+}
+
+function updateStatus(time, temp, ph, progress) {
+    let outcome = predictOutcomeDate();
+    let one_month = oneMonthAfter(outcome);
+
+    document.getElementById("statusBox").innerText =
+        `Batch: ${document.getElementById("batchName").value}
+Last Reading: ${time.toLocaleString()}
+pH: ${ph}, Temp: ${temp}°C
+Progress: ${progress.toFixed(1)}%
+
+Predicted Outcome Date: ${outcome}
+1-Month Outcome (+30 days): ${one_month}`;
+}
+
+function showStatus() {
+    if (readings.length === 0) {
+        alert("No readings yet.");
+        return;
+    }
+
+    let history = `--- Batch: ${document.getElementById("batchName").value} ---\n`;
+
+    readings.forEach(r => {
+        let ph = r.ph;
+        let progress = calculateProgress(ph);
+        history += `${new Date(r.time).toLocaleString()}: Temp=${r.temp}°C, pH=${ph}, Progress=${progress.toFixed(1)}%\n`;
+    });
+
+    history += `\nPredicted Outcome Date: ${predictOutcomeDate()}`;
+    history += `\n1-Month Outcome (+30 days): ${oneMonthAfter(predictOutcomeDate())}`;
+
+    alert(history);
+}
+</script>
+
+</body>
+</html>
